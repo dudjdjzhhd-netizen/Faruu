@@ -1,0 +1,257 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidStyle(style) {
+      return style in ['SWEET', 'ROMANTIC', 'FRIENDLY', 'FUNNY', 'CARING'];
+    }
+
+    function isValidLanguage(lang) {
+      return lang in ['BANGLISH', 'BENGALI', 'ENGLISH', 'AUTO'];
+    }
+
+    function isValidMemoryCategory(category) {
+      return category in ['PERSONAL', 'PREFERENCE', 'IMPORTANT_DATE', 'GOAL', 'FAVORITE'];
+    }
+
+    function isValidAspectRatio(ratio) {
+      return ratio in ['SQUARE_1_1', 'PORTRAIT_3_4', 'LANDSCAPE_16_9'];
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidUserProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+        (!('email' in data) || (data.email is string && data.email.size() <= 160)) &&
+        (!('photoUrl' in data) || (data.photoUrl is string && data.photoUrl.size() <= 500)) &&
+        (!('nickname' in data) || (data.nickname is string && data.nickname.size() <= 40)) &&
+        data.preferredStyle is string && isValidStyle(data.preferredStyle) &&
+        data.preferredLanguage is string && isValidLanguage(data.preferredLanguage) &&
+        data.voiceEnabled is bool &&
+        data.voiceSpeed is number && data.voiceSpeed >= 0.5 && data.voiceSpeed <= 2.0 &&
+        data.voicePitch is number && data.voicePitch >= 0.5 && data.voicePitch <= 2.0 &&
+        data.voiceVolume is number && data.voiceVolume >= 0.0 && data.voiceVolume <= 1.0 &&
+        (!('selectedVoiceName' in data) || (data.selectedVoiceName is string && data.selectedVoiceName.size() <= 150)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConversation(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+        data.lastMessagePreview is string && data.lastMessagePreview.size() <= 200 &&
+        data.style is string && isValidStyle(data.style) &&
+        data.messageCount is int && data.messageCount >= 0 && data.messageCount <= 10000 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidChatMessage(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.role in ['USER', 'MODEL'] &&
+        data.text is string && data.text.size() <= 12000 &&
+        data.voiceMessage is bool &&
+        (!('emotionTag' in data) || (data.emotionTag is string && data.emotionTag.size() <= 40)) &&
+        data.hasImage is bool &&
+        (!('localImagePath' in data) || (data.localImagePath is string && data.localImagePath.size() <= 300)) &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidMemoryItem(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 100 &&
+        data.content is string && data.content.size() >= 1 && data.content.size() <= 600 &&
+        data.category is string && isValidMemoryCategory(data.category) &&
+        data.pinned is bool &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDocumentRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.fileName is string && data.fileName.size() >= 1 && data.fileName.size() <= 160 &&
+        data.mimeType is string && data.mimeType.size() >= 1 && data.mimeType.size() <= 100 &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 12000 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidGeneratedImageRecord(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.prompt is string && data.prompt.size() >= 1 && data.prompt.size() <= 1000 &&
+        data.aspectRatio is string && isValidAspectRatio(data.aspectRatio) &&
+        data.localFileName is string && data.localFileName.size() >= 1 && data.localFileName.size() <= 160 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+        isValidId(userId) &&
+        incoming().keys().hasAll([
+          'userId', 'displayName', 'preferredStyle', 'preferredLanguage',
+          'voiceEnabled', 'voiceSpeed', 'voicePitch', 'voiceVolume',
+          'createdAt', 'updatedAt'
+        ]) &&
+        incoming().keys().hasOnly([
+          'userId', 'displayName', 'email', 'photoUrl', 'nickname',
+          'preferredStyle', 'preferredLanguage', 'voiceEnabled',
+          'voiceSpeed', 'voicePitch', 'voiceVolume', 'selectedVoiceName',
+          'createdAt', 'updatedAt'
+        ]) &&
+        isValidUserProfile(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+        isValidId(userId) &&
+        isValidUserProfile(incoming(), userId) &&
+        incoming().userId == existing().userId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'displayName', 'email', 'photoUrl', 'nickname',
+          'preferredStyle', 'preferredLanguage', 'voiceEnabled',
+          'voiceSpeed', 'voicePitch', 'voiceVolume', 'selectedVoiceName',
+          'updatedAt'
+        ]);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /conversations/{conversationId} {
+        allow get: if isOwner(userId) && isValidId(conversationId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(conversationId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'lastMessagePreview', 'style',
+            'messageCount', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'lastMessagePreview', 'style',
+            'messageCount', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidConversation(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(conversationId) &&
+          isValidConversation(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'lastMessagePreview', 'style', 'messageCount', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(conversationId);
+
+        match /messages/{messageId} {
+          allow get: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+          allow list: if isOwner(userId) && isValidId(conversationId);
+
+          allow create: if isOwner(userId) &&
+            isValidId(conversationId) &&
+            isValidId(messageId) &&
+            incoming().keys().hasAll([
+              'userId', 'role', 'text', 'voiceMessage', 'hasImage', 'createdAt'
+            ]) &&
+            incoming().keys().hasOnly([
+              'userId', 'role', 'text', 'voiceMessage', 'emotionTag',
+              'hasImage', 'localImagePath', 'createdAt'
+            ]) &&
+            isValidChatMessage(incoming(), userId);
+
+          allow update: if false;
+          allow delete: if isOwner(userId) && isValidId(conversationId) && isValidId(messageId);
+        }
+      }
+
+      match /memories/{memoryId} {
+        allow get: if isOwner(userId) && isValidId(memoryId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(memoryId) &&
+          incoming().keys().hasAll([
+            'userId', 'title', 'content', 'category', 'pinned', 'createdAt', 'updatedAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'title', 'content', 'category', 'pinned', 'createdAt', 'updatedAt'
+          ]) &&
+          isValidMemoryItem(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+          isValidId(memoryId) &&
+          isValidMemoryItem(incoming(), userId) &&
+          incoming().userId == existing().userId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'title', 'content', 'category', 'pinned', 'updatedAt'
+          ]);
+
+        allow delete: if isOwner(userId) && isValidId(memoryId);
+      }
+
+      match /documents/{docId} {
+        allow get: if isOwner(userId) && isValidId(docId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(docId) &&
+          incoming().keys().hasAll([
+            'userId', 'fileName', 'mimeType', 'summary', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'fileName', 'mimeType', 'summary', 'createdAt'
+          ]) &&
+          isValidDocumentRecord(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(docId);
+      }
+
+      match /generatedImages/{imageId} {
+        allow get: if isOwner(userId) && isValidId(imageId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+          isValidId(imageId) &&
+          incoming().keys().hasAll([
+            'userId', 'prompt', 'aspectRatio', 'localFileName', 'createdAt'
+          ]) &&
+          incoming().keys().hasOnly([
+            'userId', 'prompt', 'aspectRatio', 'localFileName', 'createdAt'
+          ]) &&
+          isValidGeneratedImageRecord(incoming(), userId);
+
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(imageId);
+      }
+    }
+  }
+}

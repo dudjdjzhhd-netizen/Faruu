@@ -1,0 +1,144 @@
+{
+  "entities": {
+    "UserProfile": {
+      "title": "UserProfile",
+      "description": "Authenticated user profile and FARU AI voice/personality preferences.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "displayName": { "type": "string", "description": "User display name." },
+        "email": { "type": "string", "description": "Optional user email address." },
+        "photoUrl": { "type": "string", "description": "Optional Google profile photo URL." },
+        "nickname": { "type": "string", "description": "Optional affectionate nickname FARU AI uses." },
+        "preferredStyle": {
+          "type": "string",
+          "enum": ["SWEET", "ROMANTIC", "FRIENDLY", "FUNNY", "CARING"],
+          "description": "Default conversation style."
+        },
+        "preferredLanguage": {
+          "type": "string",
+          "enum": ["BANGLISH", "BENGALI", "ENGLISH", "AUTO"],
+          "description": "Preferred reply language mode."
+        },
+        "voiceEnabled": { "type": "boolean", "description": "Automatically speak AI replies aloud." },
+        "voiceSpeed": { "type": "number", "description": "TTS speech rate between 0.5 and 2.0." },
+        "voicePitch": { "type": "number", "description": "TTS pitch between 0.5 and 2.0." },
+        "voiceVolume": { "type": "number", "description": "TTS volume between 0.0 and 1.0." },
+        "selectedVoiceName": { "type": "string", "description": "Optional Android TTS voice identifier." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "displayName", "preferredStyle", "preferredLanguage", "voiceEnabled", "voiceSpeed", "voicePitch", "voiceVolume", "createdAt", "updatedAt"]
+    },
+    "Conversation": {
+      "title": "Conversation",
+      "description": "Metadata for a single FARU AI chat thread.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Short conversation title." },
+        "lastMessagePreview": { "type": "string", "description": "Snippet of the latest message." },
+        "style": {
+          "type": "string",
+          "enum": ["SWEET", "ROMANTIC", "FRIENDLY", "FUNNY", "CARING"],
+          "description": "Active conversation personality mode."
+        },
+        "messageCount": { "type": "integer", "description": "Total messages in this conversation." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "lastMessagePreview", "style", "messageCount", "createdAt", "updatedAt"]
+    },
+    "ChatMessage": {
+      "title": "ChatMessage",
+      "description": "Individual message inside a conversation.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "role": { "type": "string", "enum": ["USER", "MODEL"], "description": "Message sender role." },
+        "text": { "type": "string", "description": "Message text content." },
+        "voiceMessage": { "type": "boolean", "description": "True if created via microphone dictation." },
+        "emotionTag": { "type": "string", "description": "Optional detected emotion or tone tag." },
+        "hasImage": { "type": "boolean", "description": "True if paired with a generated local image." },
+        "localImagePath": { "type": "string", "description": "Optional local file name inside app storage." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "role", "text", "voiceMessage", "hasImage", "createdAt"]
+    },
+    "MemoryItem": {
+      "title": "MemoryItem",
+      "description": "Personal fact or preference FARU AI remembers for context.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "title": { "type": "string", "description": "Short memory title." },
+        "content": { "type": "string", "description": "Memory detail." },
+        "category": {
+          "type": "string",
+          "enum": ["PERSONAL", "PREFERENCE", "IMPORTANT_DATE", "GOAL", "FAVORITE"],
+          "description": "Memory category."
+        },
+        "pinned": { "type": "boolean", "description": "Always prioritized in AI context when true." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "title", "content", "category", "pinned", "createdAt", "updatedAt"]
+    },
+    "DocumentRecord": {
+      "title": "DocumentRecord",
+      "description": "Saved summary metadata for a document analyzed by FARU AI.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "fileName": { "type": "string", "description": "Original document display name." },
+        "mimeType": { "type": "string", "description": "Document MIME type." },
+        "summary": { "type": "string", "description": "AI-generated summary text." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "fileName", "mimeType", "summary", "createdAt"]
+    },
+    "GeneratedImageRecord": {
+      "title": "GeneratedImageRecord",
+      "description": "Prompt metadata for an AI-generated image saved locally on device.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "prompt": { "type": "string", "description": "Prompt used to generate the image." },
+        "aspectRatio": {
+          "type": "string",
+          "enum": ["SQUARE_1_1", "PORTRAIT_3_4", "LANDSCAPE_16_9"],
+          "description": "Requested aspect ratio."
+        },
+        "localFileName": { "type": "string", "description": "Local PNG file name stored in app filesDir." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "prompt", "aspectRatio", "localFileName", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserProfile" },
+      "description": "Per-user profile and FARU AI preferences."
+    },
+    "/users/{userId}/conversations/{conversationId}": {
+      "schema": { "$ref": "#/entities/Conversation" },
+      "description": "Per-user chat conversation threads."
+    },
+    "/users/{userId}/conversations/{conversationId}/messages/{messageId}": {
+      "schema": { "$ref": "#/entities/ChatMessage" },
+      "description": "Messages belonging to a user's conversation."
+    },
+    "/users/{userId}/memories/{memoryId}": {
+      "schema": { "$ref": "#/entities/MemoryItem" },
+      "description": "Personal memories remembered by FARU AI."
+    },
+    "/users/{userId}/documents/{docId}": {
+      "schema": { "$ref": "#/entities/DocumentRecord" },
+      "description": "Saved document reader summaries."
+    },
+    "/users/{userId}/generatedImages/{imageId}": {
+      "schema": { "$ref": "#/entities/GeneratedImageRecord" },
+      "description": "Metadata for generated AI images."
+    }
+  }
+}

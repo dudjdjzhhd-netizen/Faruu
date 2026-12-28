@@ -1,0 +1,6 @@
+{
+  "name": "Faru AI",
+  "description": "Personal AI assistant with sweet Bengali and Banglish chat, female voice assistant, AI image generator, document reader, and personal memory.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
